@@ -155,29 +155,45 @@ on Windows. Docker publishes PostgreSQL on port `5432` and pgAdmin on port
 `8080`; WSL reaches PostgreSQL through `localhost:5432`.
 
 ```mermaid
-flowchart LR
-    Browser[Browser]
+flowchart TB
+    Browser["Web Browser"]
 
-    subgraph Windows[Windows]
-        subgraph Docker[Docker containers]
-            PgAdmin[pgAdmin<br/>container port 80]
-            Postgres[PostgreSQL 18<br/>container port 5432]
+    subgraph Local["Backend — Local Development Environment"]
+        direction LR
+
+        subgraph WSL["WSL · Ubuntu"]
+            direction TB
+            Django["Django Backend<br/>Python 3.13 · Poetry<br/>Port 8000"]
+            Env[".env<br/>Database settings"]
+
+            Env -.->|Configuration| Django
         end
-        PgAdminPort[Published port 8080]
-        PostgresPort[Published port 5432]
-        PgAdminPort --> PgAdmin
-        PostgresPort --> Postgres
+
+        subgraph Windows["Windows · Docker Desktop"]
+            subgraph Compose["Docker Compose"]
+                direction TB
+                PgAdmin["pgAdmin<br/>8080:80"]
+                Postgres[("PostgreSQL 18<br/>5432:5432")]
+
+                PgAdmin -->|SQL / TCP| Postgres
+            end
+        end
+
+        Django -->|TCP · Port 5432| Postgres
     end
 
-    subgraph WSL[WSL]
-        Django[Django project]
-        Env[.env<br/>DB_ENGINE=postgres<br/>DB_HOST=localhost<br/>DB_PORT=5432]
-        Django --> Env
-    end
+    Browser -->|localhost:8000| Django
+    Browser -->|localhost:8080| PgAdmin
 
-    Browser -->|http://localhost:8080| PgAdminPort
-    Browser -.->|http://localhost:8000 when Django is running| Django
-    Env -->|PostgreSQL protocol over TCP| PostgresPort
+    classDef application fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef database fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+    classDef config fill:#f1f5f9,stroke:#94a3b8,color:#334155,stroke-dasharray:5 5
+    classDef client fill:#f1f5f9,stroke:#64748b,color:#334155
+
+    class Django application
+    class Postgres,PgAdmin database
+    class Env config
+    class Browser client
 ```
 
 Open pgAdmin at `http://localhost:8080`. PostgreSQL uses port `5432` for
