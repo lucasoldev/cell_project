@@ -8,6 +8,16 @@
 
 {% block page_heading %}Dashboard{% endblock %}
 
+{% block auth_content %}
+  {% url 'dashboard' as dashboard_url %}
+  <div class="container my-4">
+    <div class="alert alert-info">
+      <p>Para acessar o painel de células, entre com sua conta da equipe do Django Admin.</p>
+      <a class="btn btn-primary" href="{% url 'admin:login' %}?next={{ dashboard_url|urlencode:'' }}">Entrar</a>
+    </div>
+  </div>
+{% endblock %}
+
 {% block content %}
 
 <!-- Cards de Métricas Principais -->

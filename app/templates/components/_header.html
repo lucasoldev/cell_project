@@ -36,8 +36,9 @@
             </ul>
           </li>
         {% else %}
+          {% url 'dashboard' as dashboard_url %}
           <li class="nav-item">
-            <a class="nav-link" href="#">
+            <a class="nav-link" href="{% url 'admin:login' %}?next={{ dashboard_url|urlencode:'' }}">
               <i class="bi bi-box-arrow-in-right"></i> Entrar
             </a>
           </li>
