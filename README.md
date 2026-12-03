@@ -148,57 +148,44 @@ pandas>=2.0.0
    python manage.py runserver
    ```
 
-### Local Development Infrastructure (WSL + Docker on Windows)
 
-The Django project runs from WSL, while PostgreSQL and pgAdmin run in Docker
-on Windows. Docker publishes PostgreSQL on port `5432` and pgAdmin on port
-`8080`; WSL reaches PostgreSQL through `localhost:5432`.
+### Backend Infrastructure — Local Development (WSL + Docker)
 
-```mermaid
-flowchart TB
-    Browser["Web Browser"]
+The following diagram illustrates the local development infrastructure
+for the backend application.
 
-    subgraph Local["Backend — Local Development Environment"]
-        direction LR
+The Django project runs on WSL (Ubuntu) using Python 3.13 and Poetry,
+while PostgreSQL and pgAdmin run in Docker containers managed by
+Docker Desktop on Windows.
 
-        subgraph WSL["WSL · Ubuntu"]
-            direction TB
-            Django["Django Backend<br/>Python 3.13 · Poetry<br/>Port 8000"]
-            Env[".env<br/>Database settings"]
+<p align="center">
+  <img src="docs/images/infra.svg"
+       alt="Backend Local Development Infrastructure"
+       width="850">
+</p>
 
-            Env -.->|Configuration| Django
-        end
+> **Scope:** This diagram represents only the backend development
+> environment. The Angular frontend infrastructure is managed
+> separately and is not included in this diagram.
 
-        subgraph Windows["Windows · Docker Desktop"]
-            subgraph Compose["Docker Compose"]
-                direction TB
-                PgAdmin["pgAdmin<br/>8080:80"]
-                Postgres[("PostgreSQL 18<br/>5432:5432")]
+#### Local Services
 
-                PgAdmin -->|SQL / TCP| Postgres
-            end
-        end
+| Service | Address | Environment | Protocol |
+|---------|---------|-------------|----------|
+| Django | `localhost:8000` | WSL | HTTP |
+| pgAdmin | `localhost:8080` | Docker | HTTP |
+| PostgreSQL | `localhost:5432` | Docker | TCP |
 
-        Django -->|TCP · Port 5432| Postgres
-    end
+Docker publishes PostgreSQL on port `5432` and pgAdmin on port `8080`.
+Django connects to PostgreSQL through `localhost:5432`, using the
+database settings defined in the `.env` file.
 
-    Browser -->|localhost:8000| Django
-    Browser -->|localhost:8080| PgAdmin
+- **Django:** http://localhost:8000
+- **pgAdmin:** http://localhost:8080
+- **PostgreSQL:** `localhost:5432` (database clients only)
 
-    classDef application fill:#dcfce7,stroke:#16a34a,color:#14532d
-    classDef database fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
-    classDef config fill:#f1f5f9,stroke:#94a3b8,color:#334155,stroke-dasharray:5 5
-    classDef client fill:#f1f5f9,stroke:#64748b,color:#334155
-
-    class Django application
-    class Postgres,PgAdmin database
-    class Env config
-    class Browser client
-```
-
-Open pgAdmin at `http://localhost:8080`. PostgreSQL uses port `5432` for
-database clients such as Django and `psql`; it is not an HTTP page for the
-browser.
+PostgreSQL does not provide an HTTP interface and must be accessed
+through database clients such as Django, pgAdmin, or `psql`.
 
 ### Import existing SQLite data
 
@@ -398,6 +385,10 @@ cell_project/
 │   │   └── cell_tags.py                     # Cell-related template tags
 │   ├── urls.py
 │   └── views.py
+├── docs/                                    # Project documentation
+│   ├── DEVELOPMENT.md                       # Development workflow and SDD guidelines
+│   └── images/                              # Documentation images and diagrams
+│       └── infra.svg                        # Backend infrastructure diagram
 ├── event_types/                             # Event type definitions
 │   ├── admin.py
 │   ├── apps.py
@@ -512,6 +503,7 @@ cell_project/
 │   └── views.py
 ├── poetry.lock                              # Poetry lock file
 ├── pyproject.toml                           # Poetry configuration
+├── README.md                                # Project overview and setup guide
 ├── requirements.txt                         # Python dependencies
 └── visitors/                                # Visitor tracking
     ├── admin.py
