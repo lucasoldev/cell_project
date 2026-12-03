@@ -1,4 +1,5 @@
 from datetime import date
+from html.parser import HTMLParser
 
 from django.urls import reverse
 
@@ -99,3 +100,36 @@ def test_person_list_filters_names_without_hiding_other_matches(client, db):
         'Ana Oliveira',
         'Ana Souza',
     ]
+
+
+def test_gender_radio_choices_on_create_and_edit(admin_client):
+    class GenderInputs(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.options = {}
+
+        def handle_starttag(self, tag, attrs):
+            attrs = dict(attrs)
+            if tag == 'input' and attrs.get('name') == 'gender':
+                assert attrs['type'] == 'radio'
+                assert 'required' in attrs
+                self.options[attrs['value']] = 'checked' in attrs
+
+    def gender_options(response):
+        parser = GenderInputs()
+        parser.feed(response.content.decode())
+        return parser.options
+
+    create_url = reverse('person_create')
+    assert gender_options(admin_client.get(create_url)) == {'M': False, 'F': False}
+    missing = admin_client.post(create_url, {})
+    assert missing.context['form'].has_error('gender', 'required')
+    invalid = admin_client.post(create_url, {'gender': 'M'})
+    assert gender_options(invalid) == {'M': True, 'F': False}
+
+    person = Person.objects.create(
+        full_name='Ana Oliveira', address='Rua A', gender='F',
+        marital_status='SINGLE', birth_date=date(2000, 4, 15), phone='11999990000',
+    )
+    edit_url = reverse('person_update', args=[person.pk])
+    assert gender_options(admin_client.get(edit_url)) == {'M': False, 'F': True}

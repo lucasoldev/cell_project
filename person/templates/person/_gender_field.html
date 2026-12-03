@@ -1,0 +1,18 @@
+<fieldset class="mb-3"{% if field.errors %} aria-describedby="{{ field.auto_id }}_errors"{% endif %}>
+  <legend class="form-label fs-6">
+    <i class="bi bi-gender-ambiguous" aria-hidden="true"></i> {{ field.label }} <span class="text-danger">*</span>
+  </legend>
+  {% for value, label in field.field.choices %}
+    {% if value %}
+      <div class="form-check form-check-inline">
+        <input class="form-check-input{% if field.errors %} is-invalid{% endif %}"
+               type="radio" name="{{ field.html_name }}" id="{{ field.auto_id }}_{{ value }}"
+               value="{{ value }}" required{% if field.value == value %} checked{% endif %}>
+        <label class="form-check-label" for="{{ field.auto_id }}_{{ value }}">{{ label }}</label>
+      </div>
+    {% endif %}
+  {% endfor %}
+  {% if field.errors %}
+    <div id="{{ field.auto_id }}_errors" class="invalid-feedback d-block">{{ field.errors|join:", " }}</div>
+  {% endif %}
+</fieldset>
