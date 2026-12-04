@@ -118,23 +118,23 @@
 
 <nav aria-label="Paginação">
     <ul class="pagination justify-content-center mb-0">
-        <li class="page-item disabled">
-            <span class="page-link"><i class="bi bi-chevron-double-left"></i></span>
+        {% if page_obj.has_previous %}
+            <li class="page-item"><a class="page-link" aria-label="Primeira página" href="{% querystring page=1 %}"><i class="bi bi-chevron-double-left" aria-hidden="true"></i></a></li>
+            <li class="page-item"><a class="page-link" aria-label="Página anterior" href="{% querystring page=page_obj.previous_page_number %}"><i class="bi bi-chevron-left" aria-hidden="true"></i></a></li>
+        {% else %}
+            <li class="page-item disabled"><span class="page-link" aria-disabled="true"><i class="bi bi-chevron-double-left" aria-hidden="true"></i><span class="visually-hidden">Primeira página</span></span></li>
+            <li class="page-item disabled"><span class="page-link" aria-disabled="true"><i class="bi bi-chevron-left" aria-hidden="true"></i><span class="visually-hidden">Página anterior</span></span></li>
+        {% endif %}
+        <li class="page-item active" aria-current="page">
+            <span class="page-link">Página {{ page_obj.number }} de {{ paginator.num_pages }}</span>
         </li>
-        <li class="page-item disabled">
-            <span class="page-link"><i class="bi bi-chevron-left"></i></span>
-        </li>
-
-        <li class="page-item active">
-            <span class="page-link">Página 1 de 1</span>
-        </li>
-
-        <li class="page-item disabled">
-            <span class="page-link"><i class="bi bi-chevron-right"></i></span>
-        </li>
-        <li class="page-item disabled">
-            <span class="page-link"><i class="bi bi-chevron-double-right"></i></span>
-        </li>
+        {% if page_obj.has_next %}
+            <li class="page-item"><a class="page-link" aria-label="Próxima página" href="{% querystring page=page_obj.next_page_number %}"><i class="bi bi-chevron-right" aria-hidden="true"></i></a></li>
+            <li class="page-item"><a class="page-link" aria-label="Última página" href="{% querystring page=paginator.num_pages %}"><i class="bi bi-chevron-double-right" aria-hidden="true"></i></a></li>
+        {% else %}
+            <li class="page-item disabled"><span class="page-link" aria-disabled="true"><i class="bi bi-chevron-right" aria-hidden="true"></i><span class="visually-hidden">Próxima página</span></span></li>
+            <li class="page-item disabled"><span class="page-link" aria-disabled="true"><i class="bi bi-chevron-double-right" aria-hidden="true"></i><span class="visually-hidden">Última página</span></span></li>
+        {% endif %}
     </ul>
 </nav>
 {% endblock %}
