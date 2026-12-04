@@ -101,7 +101,7 @@
 
             {% for meeting in meetings %}
               <td class="text-center align-middle">
-                {% if row.type == 'member' %}
+                {% if meeting.pk in row.attendances and row.type == 'member' %}
                   <div class="form-check form-check-inline">
                     <input
                       type="checkbox"
@@ -112,6 +112,8 @@
                       {% if row.attendances|get_item:meeting.pk %}checked{% endif %}
                     >
                   </div>
+                {% elif row.type == 'member' %}
+                  <span class="text-muted">Não se aplica</span>
                 {% else %}
                   <span class="text-muted">—</span>
                 {% endif %}
@@ -126,8 +128,8 @@
               {% endif %}
             </td>
             <td class="text-center align-middle" id="percent-{{ row.id }}">
-              {% if row.type == 'member' and meetings|length > 0 %}
-                {{ row.attendances|count_true|percentage:meetings|length }}%
+              {% if row.type == 'member' and row.attendances %}
+                {{ row.percentage|floatformat:"-1u" }}%
               {% else %}
                 —
               {% endif %}
@@ -140,7 +142,7 @@
             <td class="text-end">TOTAL PRESENTES:</td>
             {% for meeting in meetings %}
               <td class="text-center" id="meeting-total-{{ meeting.pk }}">
-                {{ meeting.total_attendees }}
+                {{ meeting_totals|get_item:meeting.pk }}
               </td>
             {% endfor %}
             <td colspan="2"></td>
@@ -196,227 +198,63 @@
 
 <script>
   document.addEventListener('DOMContentLoaded', function() {
-    const checkboxes = document.querySelectorAll('.attendance-check');
-    const markAllButtons = document.querySelectorAll('.mark-all-btn');
+    const grid = document.querySelector('.attendance-grid');
+    const saveUrl = '{% url "save_attendance" %}';
+    const csrfToken = '{{ csrf_token }}';
 
-    // ========== INDIVIDUAL CHECKBOX ==========
-    checkboxes.forEach(checkbox => {
-      checkbox.addEventListener('change', function() {
-        const meetingId = this.dataset.meeting;
-        const memberId = this.dataset.member;
-        const attended = this.checked;
-        const row = this.closest('tr');
-        const rowId = row.dataset.id;
+    function refreshTotals(meetingId, changed) {
+      for (const checkbox of changed) {
+        const row = checkbox.closest('tr');
+        const eligible = row.querySelectorAll('.attendance-check').length;
+        const total = row.querySelectorAll('.attendance-check:checked').length;
+        document.getElementById('total-' + row.dataset.id).textContent = total;
+        document.getElementById('percent-' + row.dataset.id).textContent =
+          Number((100 * total / eligible).toFixed(1)) + '%';
+      }
+      const checked = grid.querySelectorAll(`.attendance-check[data-meeting="${meetingId}"]:checked`);
+      document.getElementById('meeting-total-' + meetingId).textContent = checked.length;
+    }
 
-        // Send via POST
-        saveAttendanceSingle(meetingId, memberId, attended, checkbox, rowId);
-      });
-    });
-
-    // ========== "TODOS" BUTTON (BULK SEND) ==========
-    markAllButtons.forEach(button => {
-      button.addEventListener('click', function() {
-        const meetingId = this.dataset.meeting;
-        const columnCheckboxes = document.querySelectorAll(`.attendance-check[data-meeting="${meetingId}"]`);
-
-        if (!confirm(`Marcar presença para TODOS os membros nesta reunião?`)) {
-          return;
-        }
-
-        // Disables button during processing
-        this.disabled = true;
-        const originalText = this.innerHTML;
-        this.innerHTML = '<i class="bi bi-hourglass-split"></i> Salvando...';
-
-        // Collect the data to bulk send
-        const attendances = [];
-        const affectedRows = new Set();
-        
-        columnCheckboxes.forEach(checkbox => {
-          if (!checkbox.checked) {
-            const memberId = checkbox.dataset.member;
-            const row = checkbox.closest('tr');
-            
-            attendances.push({
-              meeting_id: meetingId,
-              member_id: memberId,
-              attended: true
-            });
-            
-            affectedRows.add(row.dataset.id);
-            
-            // Visual Mark (optimistic)
-            checkbox.checked = true;
-          }
+    async function save(meetingId, changed, body, headers, bulk) {
+      const column = grid.querySelectorAll(`[data-meeting="${meetingId}"]`);
+      column.forEach(control => { control.disabled = true; });
+      try {
+        const response = await fetch(saveUrl, {
+          method: 'POST', headers: {'X-CSRFToken': csrfToken, ...headers}, body
         });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.error);
+        if (bulk) changed.forEach(box => { box.checked = true; });
+      } catch (error) {
+        if (!bulk) changed[0].checked = !changed[0].checked;
+        alert('Erro ao salvar presença: ' + error.message);
+      } finally {
+        column.forEach(control => { control.disabled = false; });
+        refreshTotals(meetingId, changed);
+      }
+    }
 
-        // If theres nothing to show, restores the button
-        if (attendances.length === 0) {
-          this.disabled = false;
-          this.innerHTML = originalText;
-          return;
-        }
-
-        // Send EVERYTHING in one request
-        fetch('{% url "save_attendance" %}', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': '{{ csrf_token }}'
-        },
-        body: JSON.stringify({ attendances: attendances })
-        })
-        .then(response => response.json())
-        .then(data => {
-        if (data.success) {
-            // Refresh the meeting total
-            updateMeetingTotal(meetingId);
-            
-            // ✅ Refresh ALL the members lines
-            document.querySelectorAll('tr[data-type="member"]').forEach(row => {
-            updateRowTotal(row.dataset.id);
-            });
-
-            // Button visual feedback
-            this.style.transition = 'all 0.2s';
-            this.style.backgroundColor = '#198754';
-            this.style.color = 'white';
-            setTimeout(() => {
-            this.style.backgroundColor = '';
-            this.style.color = '';
-            }, 500);
-        } else {
-            // Switches the checkboxes in failure case
-            columnCheckboxes.forEach(checkbox => {
-            checkbox.checked = false;
-            });
-            alert('Erro ao salvar presenças: ' + data.error);
-        }
-        })
-        .catch(error => {
-          console.error('Erro:', error);
-          // Switch the checkboxes
-          columnCheckboxes.forEach(checkbox => {
-            checkbox.checked = false;
-          });
-          alert('Erro de conexão ao salvar presenças.');
-        })
-        .finally(() => {
-          this.disabled = false;
-          this.innerHTML = originalText;
-        });
+    grid.querySelectorAll('.attendance-check').forEach(box => {
+      box.addEventListener('change', () => {
+        const form = new FormData();
+        form.append('meeting_id', box.dataset.meeting);
+        form.append('member_id', box.dataset.member);
+        form.append('attended', box.checked);
+        save(box.dataset.meeting, [box], form, {}, false);
       });
     });
 
-    // ========== FUNCTION TO SAVE INDIVIDUAL ATTENDANCE ==========
-    function saveAttendanceSingle(meetingId, memberId, attended, checkbox, rowId) {
-      checkbox.disabled = true;
-
-      // Send as normal POST (form-urlencoded) to accounting
-      const formData = new FormData();
-      formData.append('meeting_id', meetingId);
-      formData.append('member_id', memberId);
-      formData.append('attended', attended);
-
-      fetch('{% url "save_attendance" %}', {
-        method: 'POST',
-        headers: {
-          'X-CSRFToken': '{{ csrf_token }}'
-        },
-        body: formData
-      })
-      .then(response => response.json())
-      .then(data => {
-        if (data.success) {
-          updateRowTotal(rowId);
-          updateMeetingTotal(meetingId);
-
-          checkbox.style.transition = 'all 0.2s';
-          checkbox.style.transform = 'scale(1.2)';
-          setTimeout(() => checkbox.style.transform = 'scale(1)', 200);
-        } else {
-          checkbox.checked = !attended;
-          alert('Erro ao salvar presença: ' + data.error);
-        }
-      })
-      .catch(error => {
-        console.error('Erro:', error);
-        checkbox.checked = !attended;
-        alert('Erro de conexão ao salvar presença.');
-      })
-      .finally(() => {
-        checkbox.disabled = false;
+    grid.querySelectorAll('.mark-all-btn').forEach(button => {
+      button.addEventListener('click', () => {
+        const meetingId = button.dataset.meeting;
+        const changed = [...grid.querySelectorAll(`.attendance-check[data-meeting="${meetingId}"]:not(:checked)`)];
+        if (!changed.length || !confirm('Marcar todos os membros que participavam nesta data?')) return;
+        const attendances = changed.map(box => ({
+          meeting_id: meetingId, member_id: box.dataset.member, attended: true
+        }));
+        save(meetingId, changed, JSON.stringify({attendances}), {'Content-Type': 'application/json'}, true);
       });
-    }
-
-    // ========== REFRESH TOTALS ==========
-
-    function updateRowTotal(rowId) {
-        const row = document.querySelector(`tr[data-id="${rowId}"]`);
-        if (!row) return;
-
-        const checkboxes = row.querySelectorAll('.attendance-check:checked');
-        const totalChecked = checkboxes.length;
-        const totalMeetings = {{ meetings|length }};
-        
-        let percentage;
-        if (totalMeetings > 0) {
-            const rawPercentage = (totalChecked / totalMeetings) * 100;
-            // ✅ Removes .0 in integer number case
-            percentage = Number.isInteger(rawPercentage) ? rawPercentage.toString() : rawPercentage.toFixed(1);
-        } else {
-            percentage = '0';
-        }
-
-        const totalCell = document.getElementById(`total-${rowId}`);
-        const percentCell = document.getElementById(`percent-${rowId}`);
-
-        if (totalCell) totalCell.textContent = totalChecked;
-        if (percentCell) percentCell.textContent = percentage + '%';
-    }
-
-    function updateMeetingTotal(meetingId) {
-        const checkedInMeeting = document.querySelectorAll(`.attendance-check[data-meeting="${meetingId}"]:checked`);
-        const total = checkedInMeeting.length;
-        const totalCell = document.getElementById(`meeting-total-${meetingId}`);
-        if (totalCell) totalCell.textContent = total;
-    }
-
-    // ========== INITIALIZES THE TOTALS DURING LOADING ==========
-    function initializeAllTotals() {
-    // Initializes member lines totals
-    document.querySelectorAll('tr[data-type="member"]').forEach(row => {
-        const rowId = row.dataset.id;
-        const checkboxes = row.querySelectorAll('.attendance-check:checked');
-        const totalChecked = checkboxes.length;
-        const totalMeetings = {{ meetings|length }};
-        
-        let percentage;
-        if (totalMeetings > 0) {
-        const rawPercentage = (totalChecked / totalMeetings) * 100;
-        percentage = Number.isInteger(rawPercentage) ? rawPercentage.toString() : rawPercentage.toFixed(1);
-        } else {
-        percentage = '0';
-        }
-
-        const totalCell = document.getElementById(`total-${rowId}`);
-        const percentCell = document.getElementById(`percent-${rowId}`);
-
-        if (totalCell) totalCell.textContent = totalChecked;
-        if (percentCell) percentCell.textContent = percentage + '%';
     });
-
-    // Initializes columns totals (meetings)
-    document.querySelectorAll('[id^="meeting-total-"]').forEach(cell => {
-        const meetingId = cell.id.replace('meeting-total-', '');
-        const checkedInMeeting = document.querySelectorAll(`.attendance-check[data-meeting="${meetingId}"]:checked`);
-        cell.textContent = checkedInMeeting.length;
-    });
-    }
-
-    // Calls the function when the page reloads
-    initializeAllTotals();
-
   });
 
 </script>

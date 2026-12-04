@@ -110,6 +110,21 @@ class CellMember(BaseModel):
         self.full_clean()
         super().save(*args, **kwargs)
 
+    @classmethod
+    def during(cls, cell, first_day, last_day):
+        return cls.objects.filter(
+            models.Q(end_date__gte=first_day)
+            | models.Q(end_date__isnull=True, is_active=True),
+            cell=cell, start_date__lte=last_day,
+        )
+
+    @property
+    def period_display(self):
+        start = self.start_date.strftime('%d/%m/%Y')
+        if self.end_date:
+            return f'{start} a {self.end_date:%d/%m/%Y}'
+        return f'{start} até o momento' if self.is_active else start
+
     @property
     def duration_days(self):
         """Returns the duration of this membership in days"""

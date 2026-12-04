@@ -60,15 +60,9 @@
                             </td>
                         </tr>
                         <tr>
-                            <th scope="row">Data de Início</th>
-                            <td>{{ cell_member.start_date|date:"d/m/Y" }}</td>
+                            <th scope="row">Período de participação</th>
+                            <td>{{ cell_member.period_display }}</td>
                         </tr>
-                        {% if cell_member.end_date %}
-                        <tr>
-                            <th scope="row">Data de Término</th>
-                            <td>{{ cell_member.end_date|date:"d/m/Y" }}</td>
-                        </tr>
-                        {% endif %}
                         <tr>
                             <th scope="row">Observações</th>
                             <td>{{ cell_member.notes|default:"—"|linebreaksbr }}</td>

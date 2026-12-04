@@ -86,16 +86,12 @@ class MeetingAttendance(BaseModel):
                 }
             )
 
-        # Rule 4: Member should belong to the meeting's cell (optional validation)
         if self.member_id and self.cell_meeting_id:
-            # Check if member is active in this cell
-            is_cell_member = CellMember.objects.filter(
-                member=self.member, cell=self.cell_meeting.cell, is_active=True
-            ).exists()
-
-            if not is_cell_member:
+            meeting = self.cell_meeting
+            memberships = CellMember.during(meeting.cell, meeting.meeting_date, meeting.meeting_date)
+            if not memberships.filter(member_id=self.member_id).exists():
                 raise ValidationError(
-                    {"member": "Este membro não está ativo nesta célula"}
+                    {"member": "O membro não participava desta célula na data da reunião."}
                 )
 
         # Rule 5: Meeting must have taken place

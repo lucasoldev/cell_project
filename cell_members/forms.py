@@ -16,7 +16,8 @@ class CellMemberForm(forms.ModelForm):
             'is_active',
             'notes',
         ]
+        labels = {'end_date': 'Data de saída da célula'}
         widgets = {
-            'start_date': forms.DateInput(attrs={'type': 'date'}),
-            'end_date': forms.DateInput(attrs={'type': 'date'}),
+            'start_date': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'}),
+            'end_date': forms.DateInput(format='%Y-%m-%d', attrs={'type': 'date', 'class': 'form-control'}),
         }

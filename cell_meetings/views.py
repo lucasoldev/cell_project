@@ -1,21 +1,28 @@
+import json
 from datetime import date, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse_lazy
-from django.views.generic import CreateView, ListView, DetailView, UpdateView, DeleteView
+from django.views.generic import (
+    CreateView,
+    DeleteView,
+    DetailView,
+    ListView,
+    UpdateView,
+)
 
-from cells.models import Cell
 from cell_members.models import CellMember
-from visitors.models import Visitor
+from cells.models import Cell
 from meeting_attendances.models import MeetingAttendance
 from members.models import Member
+from visitors.models import Visitor
 
 from . import forms, models
-
 
 # ========== CRUD VIEWS (EXISTING) ==========
 
@@ -101,11 +108,12 @@ def monthly_attendance_grid(request, cell_pk):
         took_place=True
     ).order_by('meeting_date')
 
-    # Fetch active members of the cell
-    cell_members = CellMember.objects.filter(
-        cell=cell,
-        is_active=True
-    ).select_related('member__person').order_by('member__person__full_name')
+    memberships = CellMember.during(cell, first_day, last_day).select_related(
+        'member__person'
+    ).order_by('member__person__full_name', 'member_id')
+    present = set(MeetingAttendance.objects.filter(
+        cell_meeting__in=meetings, attended=True
+    ).values_list('member_id', 'cell_meeting_id'))
 
     # Fetch visitors for the month (who visited this cell)
     visitors = Visitor.objects.filter(
@@ -117,25 +125,31 @@ def monthly_attendance_grid(request, cell_pk):
     # Prepare grid data
     attendance_data = []
 
-    # Add members
-    for cell_member in cell_members:
-        row = {
-            'id': f'member_{cell_member.member.pk}',
-            'name': cell_member.member.person.full_name,
-            'type': 'member',
-            'type_label': 'Member',
-            'attendances': {}
-        }
-
-        # Fetch already recorded attendances
+    rows_by_member = {}
+    for membership in memberships:
+        member_id = membership.member_id
+        if member_id not in rows_by_member:
+            rows_by_member[member_id] = {
+                'id': f'member_{member_id}',
+                'name': membership.member.person.full_name,
+                'type': 'member',
+                'type_label': 'Member',
+                'attendances': {},
+            }
+        eligible = rows_by_member[member_id]['attendances']
+        last_date = membership.end_date or last_day
         for meeting in meetings:
-            attendance = MeetingAttendance.objects.filter(
-                cell_meeting=meeting,
-                member=cell_member.member
-            ).first()
-            row['attendances'][meeting.pk] = attendance.attended if attendance else False
+            if membership.start_date <= meeting.meeting_date <= last_date:
+                eligible[meeting.pk] = (member_id, meeting.pk) in present
 
-        attendance_data.append(row)
+    attendance_data.extend(rows_by_member.values())
+    meeting_totals = dict.fromkeys((meeting.pk for meeting in meetings), 0)
+    for row in attendance_data:
+        eligible = row['attendances']
+        if eligible:
+            row['percentage'] = 100 * sum(eligible.values()) / len(eligible)
+        for meeting_id, attended in eligible.items():
+            meeting_totals[meeting_id] += attended
 
     # Add visitors
     for visitor in visitors:
@@ -163,6 +177,7 @@ def monthly_attendance_grid(request, cell_pk):
         'month': month,
         'month_name': first_day.strftime('%B/%Y'),
         'meetings': meetings,
+        'meeting_totals': meeting_totals,
         'attendance_data': attendance_data,
         'prev_month': {'year': prev_month.year, 'month': prev_month.month},
         'next_month': {'year': next_month.year, 'month': next_month.month},
@@ -183,8 +198,6 @@ def save_attendance(request):
     if request.method != 'POST':
         return JsonResponse({'error': 'Method not allowed'}, status=405)
 
-    import json
-    
     # Try to get data as JSON first (for batch)
     if request.content_type == 'application/json':
         try:
@@ -207,7 +220,7 @@ def save_attendance(request):
         with transaction.atomic():
             results = []
             for item in attendances:
-                meeting = models.CellMeeting.objects.get(pk=item['meeting_id'])
+                meeting = models.CellMeeting.objects.select_for_update().get(pk=item['meeting_id'])
                 member = Member.objects.get(pk=item['member_id'])
 
                 attendance, created = MeetingAttendance.objects.update_or_create(
@@ -224,12 +237,13 @@ def save_attendance(request):
 
         return JsonResponse({'success': True, 'results': results})
 
+    except ValidationError as error:
+        return JsonResponse({'error': ' '.join(error.messages)}, status=400)
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=500)
 
 @login_required
 def attendance_report_select_cell(request):
     """Screen to select a cell and view the attendance grid"""
-    from cells.models import Cell
     cells = Cell.objects.all().order_by('name')
     return render(request, 'select_cell_for_attendance.html', {'cells': cells})
