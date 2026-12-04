@@ -60,6 +60,24 @@
   </div>
 </div>
 
+{% if occasional_meetings %}
+<form id="occasional-form" class="mb-3">
+  <label for="occasional-choice" class="form-label">Presença avulsa por reunião</label>
+  <div class="d-flex gap-2">
+    <select required id="occasional-choice" class="form-select">
+      <option value="">Selecione a reunião e o membro</option>
+      {% for meeting, candidates in occasional_meetings %}
+        <optgroup label="{{ meeting.meeting_date|date:'d/m/Y' }}">
+          {% for member_id, name in candidates %}
+            <option value="{{ member_id }}" data-meeting="{{ meeting.pk }}">{{ meeting.meeting_date|date:'d/m' }} — {{ name }}</option>
+          {% endfor %}
+        </optgroup>
+      {% endfor %}
+    </select>
+    <button class="btn btn-primary" type="submit">Adicionar presença avulsa</button>
+  </div>
+</form>
+{% endif %}
 <!-- Attendance Grid -->
 <div class="card shadow-sm">
   <div class="card-body p-0">
@@ -90,7 +108,7 @@
         </thead>
         <tbody>
           {% for row in attendance_data %}
-          <tr data-type="{{ row.type }}" data-id="{{ row.id }}">
+          <tr data-occasional="{{ row.regular|yesno:'false,true,false' }}" data-type="{{ row.type }}" data-id="{{ row.id }}">
             <td>
               <i class="bi bi-person-fill {% if row.type == 'visitor' %}text-info{% else %}text-success{% endif %}"></i>
               {{ row.name }}
@@ -157,7 +175,7 @@
       <i class="bi bi-info-circle-fill text-info me-2"></i>
       <small class="text-muted">
         <i class="bi bi-check-square"></i> Clique nos checkboxes para marcar/desmarcar presença.
-        <i class="bi bi-check-all text-success"></i> Use o botão "Todos" para marcar presença de todos os membros de uma vez.
+        <i class="bi bi-check-all text-success"></i> Use o botão "Todos" para marcar presença de todos os membros exibidos nessa reunião.
         As alterações são salvas automaticamente.
       </small>
     </div>
@@ -202,6 +220,31 @@
     const saveUrl = '{% url "save_attendance" %}';
     const csrfToken = '{{ csrf_token }}';
 
+    async function submitAttendance(body, headers = {}) {
+      const response = await fetch(saveUrl, {
+        method: 'POST', headers: {'X-CSRFToken': csrfToken, ...headers}, body
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error);
+    }
+
+    document.querySelector('#occasional-form')?.addEventListener('submit', async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const choice = form.querySelector('select').selectedOptions[0];
+      const button = form.querySelector('button');
+      button.disabled = true;
+      try {
+        await submitAttendance(new URLSearchParams({
+          meeting_id: choice.dataset.meeting, member_id: choice.value, attended: 'true'
+        }));
+        window.location.reload();
+      } catch (error) {
+        button.disabled = false;
+        alert('Erro ao salvar presença: ' + error.message);
+      }
+    });
+
     function refreshTotals(meetingId, changed) {
       for (const checkbox of changed) {
         const row = checkbox.closest('tr');
@@ -219,11 +262,10 @@
       const column = grid.querySelectorAll(`[data-meeting="${meetingId}"]`);
       column.forEach(control => { control.disabled = true; });
       try {
-        const response = await fetch(saveUrl, {
-          method: 'POST', headers: {'X-CSRFToken': csrfToken, ...headers}, body
-        });
-        const result = await response.json();
-        if (!response.ok || !result.success) throw new Error(result.error);
+        await submitAttendance(body, headers);
+        if (changed.some(box => box.closest('tr').dataset.occasional === 'true')) {
+          window.location.reload();
+        }
         if (bulk) changed.forEach(box => { box.checked = true; });
       } catch (error) {
         if (!bulk) changed[0].checked = !changed[0].checked;

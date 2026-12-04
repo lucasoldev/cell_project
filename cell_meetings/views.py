@@ -1,13 +1,19 @@
 import json
+from calendar import monthrange
 from datetime import date, timedelta
+from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import F, OuterRef, Subquery, Value
+from django.db.models.functions import Coalesce
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse_lazy
+from django.utils import timezone
 from django.views.generic import (
     CreateView,
     DeleteView,
@@ -19,7 +25,11 @@ from django.views.generic import (
 from cell_members.models import CellMember
 from cells.models import Cell
 from meeting_attendances.models import MeetingAttendance
-from members.models import Member
+from members.models import (
+    AttendanceHistoryStart,
+    Member,
+    MemberAttendanceStatus,
+)
 from visitors.models import Visitor
 
 from . import forms, models
@@ -82,6 +92,43 @@ class CellMeetingDeleteView(DeleteView):
 
 # ========== ATTENDANCE GRID (NEW VIEWS) ==========
 
+def monthly_memberships(cell, first_day, last_day):
+    memberships = CellMember.during(cell, first_day, last_day).select_related(
+        'member__person'
+    ).order_by('member__person__full_name', 'member_id')
+    history_start = AttendanceHistoryStart.objects.values_list('month', flat=True).get()
+    if settings.ATTENDANCE_BACKFILL and first_day.year == 2026 and first_day < history_start:
+        status = F('member__is_active')
+    else:
+        history = MemberAttendanceStatus.objects.filter(
+            member_id=OuterRef('member_id'), month__lte=first_day,
+        ).order_by('-month')
+        status = Coalesce(Subquery(history.values('is_active')[:1]), Value(True))
+    return memberships.annotate(regular=status)
+
+
+def member_rows(memberships, meetings, present, last_day):
+    rows_by_member = {}
+    for membership in memberships:
+        member_id = membership.member_id
+        if member_id not in rows_by_member:
+            rows_by_member[member_id] = {
+                'id': f'member_{member_id}',
+                'name': membership.member.person.full_name,
+                'type': 'member',
+                'type_label': 'Membro' if membership.regular else 'Não assíduo',
+                'regular': membership.regular,
+                'attendances': {},
+            }
+        eligible = rows_by_member[member_id]['attendances']
+        last_date = membership.end_date or last_day
+        for meeting in meetings:
+            if membership.start_date <= meeting.meeting_date <= last_date:
+                eligible[meeting.pk] = (member_id, meeting.pk) in present
+
+    return rows_by_member
+
+
 @login_required
 def monthly_attendance_grid(request, cell_pk):
     """Displays the monthly attendance grid for a cell"""
@@ -89,16 +136,13 @@ def monthly_attendance_grid(request, cell_pk):
     cell = get_object_or_404(Cell, pk=cell_pk)
 
     # Define month/year (default: current month)
-    today = date.today()
+    today = timezone.localdate(timezone=ZoneInfo('America/Sao_Paulo'))
     year = int(request.GET.get('year', today.year))
     month = int(request.GET.get('month', today.month))
 
     # First and last day of the month
     first_day = date(year, month, 1)
-    if month == 12:
-        last_day = date(year, month, 31)
-    else:
-        last_day = date(year, month + 1, 1) - timedelta(days=1)
+    last_day = date(year, month, monthrange(year, month)[1])
 
     # Fetch all meetings for this cell in this month
     meetings = models.CellMeeting.objects.filter(
@@ -108,9 +152,7 @@ def monthly_attendance_grid(request, cell_pk):
         took_place=True
     ).order_by('meeting_date')
 
-    memberships = CellMember.during(cell, first_day, last_day).select_related(
-        'member__person'
-    ).order_by('member__person__full_name', 'member_id')
+    memberships = monthly_memberships(cell, first_day, last_day)
     present = set(MeetingAttendance.objects.filter(
         cell_meeting__in=meetings, attended=True
     ).values_list('member_id', 'cell_meeting_id'))
@@ -125,31 +167,19 @@ def monthly_attendance_grid(request, cell_pk):
     # Prepare grid data
     attendance_data = []
 
-    rows_by_member = {}
-    for membership in memberships:
-        member_id = membership.member_id
-        if member_id not in rows_by_member:
-            rows_by_member[member_id] = {
-                'id': f'member_{member_id}',
-                'name': membership.member.person.full_name,
-                'type': 'member',
-                'type_label': 'Member',
-                'attendances': {},
-            }
-        eligible = rows_by_member[member_id]['attendances']
-        last_date = membership.end_date or last_day
-        for meeting in meetings:
-            if membership.start_date <= meeting.meeting_date <= last_date:
-                eligible[meeting.pk] = (member_id, meeting.pk) in present
-
-    attendance_data.extend(rows_by_member.values())
+    rows_by_member = member_rows(memberships, meetings, present, last_day)
+    occasional_options = {meeting.pk: [] for meeting in meetings}
     meeting_totals = dict.fromkeys((meeting.pk for meeting in meetings), 0)
-    for row in attendance_data:
+    for member_id, row in rows_by_member.items():
         eligible = row['attendances']
+        if row['regular'] or any(eligible.values()):
+            attendance_data.append(row)
         if eligible:
             row['percentage'] = 100 * sum(eligible.values()) / len(eligible)
         for meeting_id, attended in eligible.items():
             meeting_totals[meeting_id] += attended
+            if not row['regular'] and not attended:
+                occasional_options[meeting_id].append((member_id, row['name']))
 
     # Add visitors
     for visitor in visitors:
@@ -179,6 +209,7 @@ def monthly_attendance_grid(request, cell_pk):
         'meetings': meetings,
         'meeting_totals': meeting_totals,
         'attendance_data': attendance_data,
+        'occasional_meetings': [(m, occasional_options[m.pk]) for m in meetings if occasional_options[m.pk]],
         'prev_month': {'year': prev_month.year, 'month': prev_month.month},
         'next_month': {'year': next_month.year, 'month': next_month.month},
         'months': [
@@ -223,10 +254,13 @@ def save_attendance(request):
                 meeting = models.CellMeeting.objects.select_for_update().get(pk=item['meeting_id'])
                 member = Member.objects.get(pk=item['member_id'])
 
+                defaults = {'attended': item['attended']}
+                if item['attended']:
+                    defaults['absence_reason'] = ''
                 attendance, created = MeetingAttendance.objects.update_or_create(
                     cell_meeting=meeting,
                     member=member,
-                    defaults={'attended': item['attended']}
+                    defaults=defaults
                 )
                 results.append({
                     'meeting_id': item['meeting_id'],

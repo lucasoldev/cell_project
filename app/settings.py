@@ -1,5 +1,5 @@
-from pathlib import Path
 import os
+from pathlib import Path
 
 from dotenv import load_dotenv
 
@@ -145,3 +145,6 @@ STATIC_URL = 'static/'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Applies only to historical worksheets from the 2026 backfill.
+ATTENDANCE_BACKFILL = os.getenv('ATTENDANCE_BACKFILL', 'true').lower() == 'true'

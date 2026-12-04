@@ -62,14 +62,6 @@ class MeetingAttendance(BaseModel):
         """Validates business rules for meeting attendance"""
         super().clean()
 
-        # Rule 1: Member must be active
-        if self.member_id and not self.member.is_active:
-            raise ValidationError(
-                {
-                    "member": "Não é possível registrar presença para um membro inativo"
-                }
-            )
-
         # Rule 2: Absence reason required when not attended
         #if not self.attended and not self.absence_reason:
         #    raise ValidationError(

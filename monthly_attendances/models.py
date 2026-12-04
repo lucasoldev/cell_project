@@ -1,3 +1,4 @@
+from calendar import monthrange
 from datetime import date
 
 from django.core.exceptions import ValidationError
@@ -5,6 +6,8 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from app.basemodel import BaseModel
+from cell_meetings.models import CellMeeting
+from cell_members.models import CellMember
 from cells.models import Cell
 from meeting_attendances.models import MeetingAttendance
 from members.models import Member
@@ -111,14 +114,6 @@ class MonthlyAttendance(BaseModel):
         """Validates business rules for monthly attendance"""
         super().clean()
 
-        # Rule 1: Member must be active
-        if self.member_id and not self.member.is_active:
-            raise ValidationError(
-                {
-                    "member": "Não é possível registrar frequência para um membro inativo"
-                }
-            )
-
         # Rule 2: Attendances cannot exceed total meetings
         if self.attendances > self.total_meetings:
             raise ValidationError(
@@ -180,17 +175,19 @@ class MonthlyAttendance(BaseModel):
         Returns a MonthlyAttendance instance (not saved)
         """
 
-        # Get all meetings for this cell in the given month/year
-        attendances = MeetingAttendance.objects.filter(
-            member=member,
-            cell_meeting__cell=cell,
-            cell_meeting__meeting_date__year=year,
-            cell_meeting__meeting_date__month=month,
-            cell_meeting__took_place=True,
+        first_day = date(year, month, 1)
+        last_day = date(year, month, monthrange(year, month)[1])
+        periods = CellMember.during(cell, first_day, last_day).filter(
+            member=member, start_date__lte=models.OuterRef('meeting_date'),
+        ).filter(models.Q(end_date__isnull=True) | models.Q(end_date__gte=models.OuterRef('meeting_date')))
+        meetings = CellMeeting.objects.filter(
+            models.Exists(periods), cell=cell, took_place=True,
+            meeting_date__range=(first_day, last_day),
         )
-
-        total_meetings = attendances.count()
-        present_count = attendances.filter(attended=True).count()
+        total_meetings = meetings.count()
+        present_count = MeetingAttendance.objects.filter(
+            cell_meeting__in=meetings, member=member, attended=True,
+        ).count()
 
         return cls(
             member=member,

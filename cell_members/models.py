@@ -72,14 +72,6 @@ class CellMember(BaseModel):
         """Validates business rules for cell membership"""
         super().clean()
 
-        # Rule 1: Member must be active
-        if not self.member.is_active:
-            raise ValidationError(
-                {
-                    "member": "Não é possível adicionar um membro inativo à célula"
-                }
-            )
-
         # Rule 2: End date must be after start date
         if (
             self.end_date
