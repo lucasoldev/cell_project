@@ -19,3 +19,5 @@ funcionalidade em `docs/specs/`, se existirem.
 - Ao concluir, informe arquivos alterados, verificações executadas e
   verificações pendentes. Não afirme que algo passou sem executar a verificação.
 - Evite dependências e alterações fora do escopo aprovado.
+- Faça conferências visuais somente quando o usuário pedir explicitamente.
+  Só as liste como pendentes se tiverem sido solicitadas.

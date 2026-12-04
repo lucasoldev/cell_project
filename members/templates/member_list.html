@@ -69,7 +69,7 @@
                         </td>
                         <td>{{ member.entry_date|date:"d/m/Y" }}</td>
                         <td>{{ member.age }} anos</td>
-                        <td>{{ member.person.phone }}</td>
+                        <td>{{ member.person.formatted_phone }}</td>
                         <td>
                             <a href="{% url 'member_detail' member.id %}" class="btn btn-info btn-sm" data-bs-toggle="tooltip" title="Visualizar">
                                 <i class="bi bi-eye"></i>

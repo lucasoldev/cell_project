@@ -60,7 +60,7 @@
                     <tr>
                         <td>{{ host.person.full_name }}</td>
                         <td>{{ host.short_address }}</td>
-                        <td>{{ host.person.phone }}</td>
+                        <td>{{ host.person.formatted_phone }}</td>
                         <td>{{ host.created_at|date:"d/m/Y" }}</td>
                         <td>
                             <a href="{% url 'host_detail' host.id %}" class="btn btn-info btn-sm" data-bs-toggle="tooltip" title="Visualizar">

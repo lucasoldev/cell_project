@@ -60,7 +60,7 @@
                     {% for person in persons %}
                     <tr>
                         <td>{{ person.full_name }}</td>
-                        <td>{{ person.phone }}</td>
+                        <td>{{ person.formatted_phone }}</td>
                         <td>{{ person.get_gender_display }}</td>
                         <td>{{ person.get_marital_status_display }}</td>
                         <td>{{ person.age }} anos</td>

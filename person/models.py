@@ -55,6 +55,13 @@ class Person(BaseModel):
         return self.full_name
 
     @property
+    def formatted_phone(self):
+        digits = self.phone.translate(str.maketrans('', '', ' ().-'))
+        if len(digits) == 11 and digits.isascii() and digits.isdigit():
+            return f'({digits[:2]}){digits[2:7]}-{digits[7:]}'
+        return self.phone
+
+    @property
     def age(self):
         """Calculates the person's current age"""
         today = date.today()

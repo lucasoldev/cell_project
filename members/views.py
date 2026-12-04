@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.urls import reverse_lazy
 from django.views.generic import (
     CreateView,
@@ -41,9 +42,18 @@ class MemberDetailView(DetailView):
 class MemberUpdateView(UpdateView):
     model = models.Member
     template_name = 'member_update.html'
-    form_class = forms.MemberForm
+    form_class = forms.MemberUpdateForm
     context_object_name = 'member'
     success_url = reverse_lazy('member_list')
+
+    @transaction.atomic
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        if 'full_name' in form.changed_data:
+            person = self.object.person
+            person.full_name = form.cleaned_data['full_name']
+            person.save(update_fields=['full_name', 'updated_at'])
+        return response
 
 
 class MemberDeleteView(DeleteView):

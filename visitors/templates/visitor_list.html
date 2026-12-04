@@ -63,7 +63,7 @@
                         <td>{{ visitor.person.full_name }}</td>
                         <td>{{ visitor.cell|cell_display }}</td>
                         <td>{{ visitor.visit_date|date:"d/m/Y" }}</td>
-                        <td>{{ visitor.person.phone }}</td>
+                        <td>{{ visitor.person.formatted_phone }}</td>
                         <td>
                             {% if visitor.became_member %}
                                 <span class="badge bg-success">Tornou-se Membro</span>
