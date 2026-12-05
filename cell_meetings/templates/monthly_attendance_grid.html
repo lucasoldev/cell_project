@@ -60,23 +60,17 @@
   </div>
 </div>
 
-{% if occasional_meetings %}
-<form id="occasional-form" class="mb-3">
-  <label for="occasional-choice" class="form-label">Presença avulsa por reunião</label>
-  <div class="d-flex gap-2">
-    <select required id="occasional-choice" class="form-select">
-      <option value="">Selecione a reunião e o membro</option>
-      {% for meeting, candidates in occasional_meetings %}
-        <optgroup label="{{ meeting.meeting_date|date:'d/m/Y' }}">
-          {% for member_id, name in candidates %}
-            <option value="{{ member_id }}" data-meeting="{{ meeting.pk }}">{{ meeting.meeting_date|date:'d/m' }} — {{ name }}</option>
-          {% endfor %}
-        </optgroup>
-      {% endfor %}
-    </select>
-    <button class="btn btn-primary" type="submit">Adicionar presença avulsa</button>
-  </div>
-</form>
+{% if occasional_members %}
+<details id="occasional-picker" class="mb-3">
+  <summary class="btn btn-outline-primary">Adicionar presença avulsa</summary>
+  <label for="occasional-choice" class="form-label mt-2">Membro não assíduo</label>
+  <select id="occasional-choice" class="form-select">
+    <option value="">Selecione o membro</option>
+    {% for member in occasional_members %}
+      <option value="{{ member.id }}"{% if not member.hidden %} hidden disabled{% endif %}>{{ member.name }}</option>
+    {% endfor %}
+  </select>
+</details>
 {% endif %}
 <!-- Attendance Grid -->
 <div class="card shadow-sm">
@@ -108,7 +102,7 @@
         </thead>
         <tbody>
           {% for row in attendance_data %}
-          <tr data-occasional="{{ row.regular|yesno:'false,true,false' }}" data-type="{{ row.type }}" data-id="{{ row.id }}">
+          <tr data-persisted="{% if row.regular == False and not row.hidden %}true{% else %}false{% endif %}" data-occasional="{{ row.regular|yesno:'false,true,false' }}" data-type="{{ row.type }}" data-id="{{ row.id }}"{% if row.hidden %} hidden{% endif %}>
             <td>
               <i class="bi bi-person-fill {% if row.type == 'visitor' %}text-info{% else %}text-success{% endif %}"></i>
               {{ row.name }}
@@ -234,22 +228,27 @@
       if (!response.ok || !result.success) throw new Error(result.error);
     }
 
-    document.querySelector('#occasional-form')?.addEventListener('submit', async event => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const choice = form.querySelector('select').selectedOptions[0];
-      const button = form.querySelector('button');
-      button.disabled = true;
-      try {
-        await submitAttendance(new URLSearchParams({
-          meeting_id: choice.dataset.meeting, member_id: choice.value, attended: 'true'
-        }));
-        window.location.reload();
-      } catch (error) {
-        button.disabled = false;
-        alert('Erro ao salvar presença: ' + error.message);
-      }
-    });
+    const picker = document.getElementById('occasional-picker');
+    const choice = document.getElementById('occasional-choice');
+
+    function setRowHidden(row, hidden) {
+      row.hidden = hidden;
+      const option = choice.querySelector(`option[value="${row.dataset.id}"]`);
+      option.hidden = option.disabled = !hidden;
+      picker.hidden = !choice.querySelector('option[value]:not([value=""]):enabled');
+    }
+
+    if (choice) {
+      picker.hidden = !choice.querySelector('option[value]:not([value=""]):enabled');
+      choice.addEventListener('change', () => {
+        if (!choice.value) return;
+        const row = grid.querySelector(`tr[data-id="${choice.value}"]`);
+        setRowHidden(row, false);
+        choice.value = '';
+        picker.open = false;
+        row.querySelector('.attendance-check').focus();
+      });
+    }
 
     function refreshTotals(meetingId, changed) {
       for (const checkbox of changed) {
@@ -269,16 +268,26 @@
       column.forEach(control => { control.disabled = true; });
       try {
         await submitAttendance(body, headers);
-        if (changed.some(box => box.closest('tr').dataset.occasional === 'true')) {
-          window.location.reload();
-        }
         if (bulk) changed.forEach(box => { box.checked = true; });
+        for (const box of changed) {
+          box.defaultChecked = box.checked;
+        }
       } catch (error) {
         if (!bulk) changed[0].checked = !changed[0].checked;
         alert('Erro ao salvar presença: ' + error.message);
       } finally {
         column.forEach(control => { control.disabled = false; });
         refreshTotals(meetingId, changed);
+        for (const box of changed) {
+          const row = box.closest('tr');
+          if (row.dataset.occasional === 'true' && row.dataset.persisted === 'true' &&
+              ![...row.querySelectorAll('.attendance-check')].some(input => input.checked || input.defaultChecked)) {
+            setRowHidden(row, true);
+            row.dataset.persisted = 'false';
+          } else if (box.defaultChecked) {
+            row.dataset.persisted = 'true';
+          }
+        }
       }
     }
 
@@ -295,7 +304,7 @@
     grid.querySelectorAll('.mark-all-btn').forEach(button => {
       button.addEventListener('click', () => {
         const meetingId = button.dataset.meeting;
-        const changed = [...grid.querySelectorAll(`.attendance-check[data-meeting="${meetingId}"]:not(:checked)`)];
+        const changed = [...grid.querySelectorAll(`tr:not([hidden]) .attendance-check[data-meeting="${meetingId}"]:not(:checked)`)];
         if (!changed.length || !confirm('Marcar todos os membros que participavam nesta data?')) return;
         const attendances = changed.map(box => ({
           meeting_id: meetingId, member_id: box.dataset.member, attended: true

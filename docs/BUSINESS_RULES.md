@@ -54,7 +54,7 @@ The grid calculates the selected month from meetings and membership periods. The
 
 ### Occasional attendees and one-off attendance
 
-Starting in the month when staff mark a member as an occasional attendee, the grid hides that member’s row in months with no recorded presence for as long as that status applies. **Add one-off attendance** lets staff choose a meeting and a member who belonged to that group on the meeting date. The row then appears for that month and shows all eligible meetings. If staff correct the month’s last recorded presence to an absence, the grid hides the row again. Absences still count, including in months when the member missed every meeting.
+Starting in the month when staff mark a member as an occasional attendee, the grid hides that member’s row in months with no recorded presence for as long as that status applies. **Add one-off attendance** lets staff select a member once and open their row for the month. Opening the row records nothing. Staff mark the meetings attended directly in that row, and each change saves immediately. Only meetings held during the membership period have checkboxes. If staff correct the month’s last recorded presence to an absence, the grid hides the row again. Absences still count, including in months when the member missed every meeting.
 
 For example, an occasional attendee belongs to the same group throughout three months, with four eligible meetings each month.
 

@@ -171,18 +171,20 @@ def monthly_attendance_grid(request, cell_pk):
     attendance_data = []
 
     rows_by_member = member_rows(memberships, meetings, present, last_day)
-    occasional_options = {meeting.pk: [] for meeting in meetings}
+    occasional_members = []
     meeting_totals = dict.fromkeys((meeting.pk for meeting in meetings), 0)
-    for member_id, row in rows_by_member.items():
+    for row in rows_by_member.values():
         eligible = row['attendances']
-        if row['regular'] or any(eligible.values()):
-            attendance_data.append(row)
+        if not row['regular']:
+            if not eligible:
+                continue
+            row['hidden'] = not any(eligible.values())
+            occasional_members.append(row)
+        attendance_data.append(row)
         if eligible:
             row['percentage'] = 100 * sum(eligible.values()) / len(eligible)
         for meeting_id, attended in eligible.items():
             meeting_totals[meeting_id] += attended
-            if not row['regular'] and not attended:
-                occasional_options[meeting_id].append((member_id, row['name']))
 
     for (person_id, name), visits in groupby(visitors, key=lambda visit: visit[:2]):
         attendance_data.append({
@@ -206,7 +208,7 @@ def monthly_attendance_grid(request, cell_pk):
         'meetings': meetings,
         'meeting_totals': meeting_totals,
         'attendance_data': attendance_data,
-        'occasional_meetings': [(m, occasional_options[m.pk]) for m in meetings if occasional_options[m.pk]],
+        'occasional_members': occasional_members,
         'prev_month': {'year': prev_month.year, 'month': prev_month.month},
         'next_month': {'year': next_month.year, 'month': next_month.month},
         'months': [

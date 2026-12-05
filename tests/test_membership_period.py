@@ -214,7 +214,8 @@ def test_occasional_attendance_and_backfill(admin_client, membership, settings, 
     status = MemberAttendanceStatus.objects.get(member=member)
     status.month = date(2026, 12, 1)
     status.save()
-    row = f'data-id="member_{member.pk}"'
+    row = f'data-id="member_{member.pk}">'
+    hidden_row = f'data-id="member_{member.pk}" hidden>'
     for month in (3, 4, 5, 12):
         meetings = [
             CellMeeting.objects.create(
@@ -224,7 +225,9 @@ def test_occasional_attendance_and_backfill(admin_client, membership, settings, 
             for day in (2, 9, 16, 23)
         ]
         html = page(month).content.decode()
-        assert row not in html
+        assert hidden_row in html
+        assert html.count(f'value="member_{member.pk}"') == 1
+        assert not MeetingAttendance.objects.filter(cell_meeting__in=meetings).exists()
         assert 'Adicionar presença avulsa' in html
         if month in (3, 5):
             payload = dict(meeting_id=meetings[0].pk, member_id=member.pk, attended='true')

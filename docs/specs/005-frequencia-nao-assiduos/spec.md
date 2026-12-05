@@ -22,3 +22,9 @@ A equipe precisa manter o vínculo de quem frequenta a célula ocasionalmente e 
 ## Revisão
 
 Lucas aprovou AC-1 a AC-5 e confirmou a opção 2 para a exceção temporária descrita em AC-6.
+
+### Nota de mudança — lançamento pela linha do membro (05/12/2026)
+
+Lucas confirmou a troca do seletor de reunião e membro pela escolha do membro uma única vez. Em **Adicionar presença avulsa**, selecionar a pessoa abre sua linha na grade do mês. A seleção apenas abre a linha. Cada checkbox salva a presença da reunião correspondente. Ao reabrir o relatório, o membro não assíduo aparece se houver presença registrada. A marcação em lote alcança somente linhas abertas com reunião elegível.
+
+O ajuste é localizado na consulta e no template da grade. A rota de gravação, as regras de vínculo, a exceção de 2026 e o cálculo de frequência continuam os mesmos. O teste de regressão cobre a opção única por pessoa, a linha inicialmente oculta e a persistência da frequência.
