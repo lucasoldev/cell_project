@@ -135,6 +135,9 @@
                   </div>
                 {% elif row.type == 'member' %}
                   <span class="text-muted">Não se aplica</span>
+                {% elif meeting.meeting_date in row.visit_dates %}
+                  <span class="text-success" aria-hidden="true">✓</span>
+                  <span class="visually-hidden">Visita registrada</span>
                 {% else %}
                   <span class="text-muted">—</span>
                 {% endif %}

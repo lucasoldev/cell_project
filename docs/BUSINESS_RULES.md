@@ -76,7 +76,7 @@ When Lucas requests removal of the exception, worksheets for months before deplo
 
 Each visit records a person, a cell group, and a date. A person can have multiple visits. The **Became a member** field records the outcome on the visit. Staff create the person’s member profile through member registration.
 
-The monthly grid shows one row per visitor for the selected group and month. Each row lists the number and dates of that person’s visits. Visitor rows are read-only. The grid uses member records for attendance checkboxes, meeting totals, and individual attendance rates. [Visit records](../visitors/models.py) · [Visitor operations](../visitors/views.py) · [Monthly grid](../cell_meetings/views.py)
+The monthly grid shows one row per visitor for the selected group and month. Each row lists the number and dates of that person’s visits. A read-only check mark appears in each meeting column whose date matches a recorded visit. The grid uses member records for attendance checkboxes, meeting totals, and individual attendance rates. [Visit records](../visitors/models.py) · [Visitor operations](../visitors/views.py) · [Monthly grid](../cell_meetings/views.py)
 
 ## Leadership and ministries
 

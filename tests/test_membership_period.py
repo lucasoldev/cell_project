@@ -291,6 +291,10 @@ def test_monthly_grid_groups_visits_by_person(admin_client, membership):
     ]:
         Visitor.objects.create(person=person, cell=group, visit_date=date(2026, month, day))
 
+    location = CellLocation.objects.create(cell=cell, address='Teste')
+    for day in (8, 15, 22):
+        CellMeeting.objects.create(cell=cell, cell_location=location, meeting_date=date(2026, 8, day))
+
     response = admin_client.get(reverse('monthly_attendance_grid', args=[cell.pk]),
                                 {'month': 8, 'year': 2026})
     rows = [r for r in response.context['attendance_data'] if r['type'] == 'visitor']
@@ -299,3 +303,8 @@ def test_monthly_grid_groups_visits_by_person(admin_client, membership):
     assert dates[f'visitor_{first.pk}'] == [date(2026, 8, 8), date(2026, 8, 15)]
     assert dates[f'visitor_{second.pk}'] == [date(2026, 8, 15)]
     assert '2 visitas' in response.content.decode()
+    for person, expected in [(first, [True, True, False]), (second, [False, True, False])]:
+        html = response.content.decode().split(f'data-id="visitor_{person.pk}">')[1].split('</tr>')[0]
+        columns = html.split('</td>')[1:4]
+        assert ['Visita registrada' in column for column in columns] == expected
+        assert 'attendance-check' not in html
