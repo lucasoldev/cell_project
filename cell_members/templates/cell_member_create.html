@@ -133,8 +133,8 @@
                         </small>
                     </div>
                     
-                    <!-- Campo: Ativo -->
-                    <div class="mb-3">
+                    <fieldset class="mb-3">
+                        <legend class="form-label fs-6">Vínculo com a célula</legend>
                         <div class="form-check">
                             <input 
                                 type="checkbox" 
@@ -144,7 +144,7 @@
                                 {% if form.is_active.value %}checked{% endif %}
                             >
                             <label for="{{ form.is_active.id_for_label }}" class="form-check-label">
-                                <i class="bi bi-check-circle"></i> Participação ativa
+                                <i class="bi bi-check-circle"></i> Vinculado
                             </label>
                             {% if form.is_active.errors %}
                                 <div class="invalid-feedback">
@@ -152,9 +152,9 @@
                                 </div>
                             {% endif %}
                         </div>
-                        <small class="form-text text-muted">Desmarque para encerrar a participação.</small>
-                    </div>
-                    
+                        <small class="form-text text-muted">Desmarque para encerrar o vínculo e registrar “Desvinculado”.</small>
+                    </fieldset>
+
                     <!-- Campo: Observações -->
                     <div class="mb-3">
                         <label for="{{ form.notes.id_for_label }}" class="form-label">

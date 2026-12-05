@@ -52,7 +52,7 @@
                         <th>Membro</th>
                         <th>Célula</th>
                         <th>Função</th>
-                        <th>Status</th>
+                        <th>Vínculo com a célula</th>
                         <th>Período de participação</th>
                         <th>Ações</th>
                     </tr>
@@ -71,9 +71,9 @@
                         </td>
                         <td>
                             {% if cell_member.is_active %}
-                                <span class="badge bg-success">Ativo</span>
+                                <span class="badge bg-success">Vinculado</span>
                             {% else %}
-                                <span class="badge bg-secondary">Inativo</span>
+                                <span class="badge bg-secondary">Desvinculado</span>
                             {% endif %}
                         </td>
                         <td>{{ cell_member.period_display }}</td>
