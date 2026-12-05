@@ -115,6 +115,9 @@
               <span class="badge {% if row.type == 'visitor' %}bg-info{% else %}bg-success{% endif %} ms-1">
                 {{ row.type_label }}
               </span>
+              {% if row.type == 'visitor' %}
+                <small class="d-block">{{ row.visit_dates|length }} visita{{ row.visit_dates|pluralize }} · {% for day in row.visit_dates %}{{ day|date:"d/m" }}{% if not forloop.last %}, {% endif %}{% endfor %}</small>
+              {% endif %}
             </td>
 
             {% for meeting in meetings %}

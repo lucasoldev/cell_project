@@ -17,6 +17,7 @@ from members.models import (
 )
 from monthly_attendances.models import MonthlyAttendance
 from person.models import Person
+from visitors.models import Visitor
 
 
 @pytest.fixture
@@ -274,3 +275,27 @@ def test_status_changes_through_panel_and_admin(admin_client, membership, monkey
     assert history.count() == 2
     assert history.get(month=next_month).is_active
     assert row in admin_client.get(grid, params).content.decode()
+
+
+def test_monthly_grid_groups_visits_by_person(admin_client, membership):
+    cell = membership.cell
+    other_cell = Cell.objects.create(name='Destino', area=cell.area)
+    name = 'Visitante de teste'
+    first, second = [
+        Person.objects.create(full_name=name, birth_date=date(2000, 1, 1))
+        for _ in range(2)
+    ]
+    for person, group, month, day in [
+        (first, cell, 8, 8), (first, cell, 8, 15), (second, cell, 8, 15),
+        (first, other_cell, 8, 22), (first, cell, 9, 19),
+    ]:
+        Visitor.objects.create(person=person, cell=group, visit_date=date(2026, month, day))
+
+    response = admin_client.get(reverse('monthly_attendance_grid', args=[cell.pk]),
+                                {'month': 8, 'year': 2026})
+    rows = [r for r in response.context['attendance_data'] if r['type'] == 'visitor']
+    assert len(rows) == 2
+    dates = {r['id']: r['visit_dates'] for r in rows}
+    assert dates[f'visitor_{first.pk}'] == [date(2026, 8, 8), date(2026, 8, 15)]
+    assert dates[f'visitor_{second.pk}'] == [date(2026, 8, 15)]
+    assert '2 visitas' in response.content.decode()

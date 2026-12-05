@@ -1,6 +1,7 @@
 import json
 from calendar import monthrange
 from datetime import date, timedelta
+from itertools import groupby
 from zoneinfo import ZoneInfo
 
 from django.conf import settings
@@ -162,7 +163,9 @@ def monthly_attendance_grid(request, cell_pk):
         cell=cell,
         visit_date__gte=first_day,
         visit_date__lte=last_day
-    ).select_related('person').order_by('person__full_name')
+    ).order_by('person__full_name', 'person_id', 'visit_date').values_list(
+        'person_id', 'person__full_name', 'visit_date'
+    )
 
     # Prepare grid data
     attendance_data = []
@@ -181,21 +184,15 @@ def monthly_attendance_grid(request, cell_pk):
             if not row['regular'] and not attended:
                 occasional_options[meeting_id].append((member_id, row['name']))
 
-    # Add visitors
-    for visitor in visitors:
-        row = {
-            'id': f'visitor_{visitor.pk}',
-            'name': visitor.person.full_name,
+    for (person_id, name), visits in groupby(visitors, key=lambda visit: visit[:2]):
+        attendance_data.append({
+            'id': f'visitor_{person_id}',
+            'name': name,
             'type': 'visitor',
-            'type_label': 'Visitor',
-            'attendances': {}
-        }
-
-        # Visitors don't have attendance recorded (view only)
-        for meeting in meetings:
-            row['attendances'][meeting.pk] = None
-
-        attendance_data.append(row)
+            'type_label': 'Visitante',
+            'visit_dates': [visit_date for _, _, visit_date in visits],
+            'attendances': {},
+        })
 
     # Month navigation
     prev_month = first_day - timedelta(days=1)
