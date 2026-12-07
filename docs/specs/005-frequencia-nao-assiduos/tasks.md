@@ -22,3 +22,9 @@
 ## Implantação local em 04/12/2026
 
 Aplicada a migração members.0003_monthly_attendance_status no PostgreSQL da aplicação. A conferência após a implantação validou o histórico inicial de dezembro de 2026 para os 18 membros, com a situação correspondente ao cadastro. A exceção estava habilitada e o Django não indicou migrações pendentes. A grade de uma célula foi renderizada para janeiro e dezembro de 2026 e a aplicação em localhost:8000 respondeu com HTTP 200.
+
+## Encerramento do preenchimento retroativo (AC-6)
+
+Em 07/12/2026, a pedido de Lucas, a configuração padrão em `app/settings.py` passou a desativar a exceção. De janeiro a novembro de 2026 a grade volta a mostrar os membros vinculados no mês. A partir de dezembro vale a situação mensal registrada na implantação.
+
+A configuração efetiva local retornou `ATTENDANCE_BACKFILL = False` e o campo de data do formulário de visitante aceitou uma data anterior. A suíte `DB_ENGINE=sqlite poetry run pytest -q` passou com 28 testes, incluindo a exibição histórica e a preservação das contagens após a retirada. O comando `poetry run python manage.py check` concluiu sem problemas.

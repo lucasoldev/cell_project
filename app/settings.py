@@ -147,4 +147,4 @@ STATIC_URL = 'static/'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Applies only to historical worksheets from the 2026 backfill.
-ATTENDANCE_BACKFILL = os.getenv('ATTENDANCE_BACKFILL', 'true').lower() == 'true'
+ATTENDANCE_BACKFILL = os.getenv('ATTENDANCE_BACKFILL', 'false').lower() == 'true'
