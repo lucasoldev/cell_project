@@ -1,6 +1,7 @@
 from datetime import date
 from html.parser import HTMLParser
 
+import pytest
 from django.urls import reverse
 
 from person.models import Person
@@ -102,34 +103,41 @@ def test_person_list_filters_names_without_hiding_other_matches(client, db):
     ]
 
 
-def test_gender_radio_choices_on_create_and_edit(admin_client):
-    class GenderInputs(HTMLParser):
+@pytest.mark.parametrize(
+    ('field', 'choices', 'submitted', 'saved'),
+    [
+        ('gender', Person.Genders.values, 'M', 'F'),
+        ('marital_status', Person.MaritalStatuses.values, 'MARRIED', 'SINGLE'),
+    ],
+)
+def test_radio_choices_on_create_and_edit(admin_client, field, choices, submitted, saved):
+    class RadioInputs(HTMLParser):
         def __init__(self):
             super().__init__()
             self.options = {}
 
         def handle_starttag(self, tag, attrs):
             attrs = dict(attrs)
-            if tag == 'input' and attrs.get('name') == 'gender':
+            if tag == 'input' and attrs.get('name') == field:
                 assert attrs['type'] == 'radio'
                 assert 'required' in attrs
                 self.options[attrs['value']] = 'checked' in attrs
 
-    def gender_options(response):
-        parser = GenderInputs()
+    def assert_options(response, selected=None):
+        parser = RadioInputs()
         parser.feed(response.content.decode())
-        return parser.options
+        assert parser.options == {choice: choice == selected for choice in choices}
 
     create_url = reverse('person_create')
-    assert gender_options(admin_client.get(create_url)) == {'M': False, 'F': False}
+    assert_options(admin_client.get(create_url))
     missing = admin_client.post(create_url, {})
-    assert missing.context['form'].has_error('gender', 'required')
-    invalid = admin_client.post(create_url, {'gender': 'M'})
-    assert gender_options(invalid) == {'M': True, 'F': False}
+    assert missing.context['form'].has_error(field, 'required')
+    invalid = admin_client.post(create_url, {field: submitted})
+    assert_options(invalid, submitted)
 
     person = Person.objects.create(
         full_name='Ana Oliveira', address='Rua A', gender='F',
         marital_status='SINGLE', birth_date=date(2000, 4, 15), phone='11999990000',
     )
     edit_url = reverse('person_update', args=[person.pk])
-    assert gender_options(admin_client.get(edit_url)) == {'M': False, 'F': True}
+    assert_options(admin_client.get(edit_url), saved)

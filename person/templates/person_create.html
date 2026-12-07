@@ -69,35 +69,9 @@
             {% endif %}
           </div>
           
-          {% include 'person/_gender_field.html' with field=form.gender only %}
+          {% include 'person/_radio_field.html' with field=form.gender icon='bi-gender-ambiguous' only %}
+          {% include 'person/_radio_field.html' with field=form.marital_status icon='bi-heart' only %}
 
-          <!-- Campo: Estado Civil -->
-          <div class="mb-3">
-            <label for="{{ form.marital_status.id_for_label }}" class="form-label">
-              <i class="bi bi-heart"></i> Estado Civil <span class="text-danger">*</span>
-            </label>
-            <select 
-              name="{{ form.marital_status.name }}" 
-              id="{{ form.marital_status.id_for_label }}" 
-              class="form-select {% if form.marital_status.errors %}is-invalid{% endif %}"
-              required
-            >
-              <option value="">Selecione o estado civil...</option>
-              {% for value, label in form.marital_status.field.choices %}
-                {% if value %}
-                  <option value="{{ value }}" {% if form.marital_status.value == value %}selected{% endif %}>
-                    {{ label }}
-                  </option>
-                {% endif %}
-              {% endfor %}
-            </select>
-            {% if form.marital_status.errors %}
-              <div class="invalid-feedback">
-                {{ form.marital_status.errors|join:", " }}
-              </div>
-            {% endif %}
-          </div>
-          
           <!-- Campo: Data de Nascimento -->
           <div class="mb-3">
             <label for="{{ form.birth_date.id_for_label }}" class="form-label">

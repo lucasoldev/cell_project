@@ -1,6 +1,6 @@
 <fieldset class="mb-3"{% if field.errors %} aria-describedby="{{ field.auto_id }}_errors"{% endif %}>
   <legend class="form-label fs-6">
-    <i class="bi bi-gender-ambiguous" aria-hidden="true"></i> {{ field.label }} <span class="text-danger">*</span>
+    <i class="bi {{ icon }}" aria-hidden="true"></i> {{ field.label }} <span class="text-danger">*</span>
   </legend>
   {% for value, label in field.field.choices %}
     {% if value %}
