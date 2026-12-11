@@ -26,7 +26,7 @@ class Person(BaseModel):
     full_name = models.CharField(
         max_length=200, db_index=True, verbose_name="Nome Completo"
     )
-    address = models.TextField(verbose_name="Endereço")
+    address = models.TextField(blank=True, verbose_name="Endereço")
     gender = models.CharField(
         max_length=1, choices=Genders.choices, verbose_name="Gênero"
     )
